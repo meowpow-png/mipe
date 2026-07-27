@@ -86,20 +86,53 @@ The candidate and stable Git tags point to the same commit, ensuring stable publ
 
 ### Release Candidates
 
-A candidate tag such as `runtime/v0.1.0-rc.1` builds and publishes every runtime image with the corresponding candidate image tag:
+Pushing a tag matching `runtime/vX.Y.Z-rc.N` runs the candidate pipeline. It first validates the tag and source:
 
-```text
-ghcr.io/<owner>/mipe-runtime-codex:v0.1.0-rc.1
-```
+- The tag must match the expected pattern; the release version is derived by stripping `-rc.N` suffix
+- A `release/runtime-vX.Y.Z` branch must exist on the remote, and the tagged commit must be an ancestor of it
+- `CHANGELOG.md` must contain exactly one dated entry for the release
 
-The runtime inside those images is built as the intended final version (`0.1.0`). The `-rc.1` suffix is only the temporary registry tag used while the candidate is being evaluated.
+Once validated, Go unit tests run, the test image is built, and integration tests run against it.
+
+The pipeline then builds and publishes the candidate images: all seven targets are built 
+with SBOM and provenance enabled and pushed to `ghcr.io/<owner>/mipe-runtime[-variant]`,
+tagged `v0.1.0-rc.1`. The runtime binary inside those images already carries the final
+release version. Only the registry tag carries the RC marker.
+
+Finally, it records a release-source manifest: the source commit SHA, the CI run ID, and each image's 
+repository and content digest. This manifest is uploaded as a 90-day artifact and is the sole 
+handoff to a later stable release — nothing about the release is recomputed from Git state at promotion time.
 
 ### Stable publication
 
-After a candidate succeeds, its matching stable tag triggers publication. Stable publication verifies the candidate, then applies two tags to each already-published image digest:
+Pushing a tag matching `runtime/vX.Y.Z` (or a manual dispatch naming 
+an existing such tag) promotes a validated candidate in five steps:
 
-- `vX.Y.Z` — immutable versioned reference
-- `latest` — current stable runtime release
+1. **Validate** — confirm the tag, branch, and changelog, and that a successful candidate run exists
+2. **Resolve** — fetch that candidate's release-source manifest
+3. **Promote** — retag the candidate's image digests as the stable release
+4. **Publish** — create the GitHub Release from the changelog
+5. **Verify** — confirm every published tag and the release itself are in place
+
+A release summary is rendered from the outcome of every step, including 
+partial failures, so a failed promotion is visible without reading job logs.
+
+**Validate** applies the same tag-format, release-branch, and changelog checks as the 
+candidate pipeline, then additionally requires a successful candidate run for the tagged commit.
+
+**Resolve** downloads that candidate run's release-source manifest 
+and confirms it matches the commit and run just validated.
+
+**Promote** attaches two tags to each of the seven images' existing digests, 
+without pulling, rebuilding, or re-pushing any layer. `vX.Y.Z` is created only 
+if absent — if it already exists, it must already point at the same digest,
+or the run fails. `latest` is always repointed at the release digest.
+
+**Publish** extracts the release's `CHANGELOG.md` section verbatim as release 
+notes and creates (or updates, if rerun) a GitHub Release titled `Runtime vX.Y.Z`.
+
+**Verify** re-inspects the `vX.Y.Z` and `latest` tags on all seven repositories, 
+confirms each resolves to the expected digest, and confirms the GitHub Release exists.
 
 ```mermaid
 flowchart LR
@@ -108,7 +141,10 @@ flowchart LR
     digest --> latest["Stable image tag\nlatest"]
 ```
 
-The release also creates a GitHub Release named `Runtime vX.Y.Z`. Its notes are the matching `CHANGELOG.md` section. Publication then confirms that both stable image tags resolve to the expected digest and that the GitHub Release exists. See [Contributing](../CONTRIBUTING.md#releases) for the contributor release procedure.
+Because promotion only ever copies an existing digest under a new tag, there is no point 
+at which a "release build" produces bytes that differ from what the candidate already published. 
+
+See [Contributing](../CONTRIBUTING.md#releases) for the contributor release procedure.
 
 ## Versioning
 
@@ -136,6 +172,16 @@ ghcr.io/<owner>/mipe-runtime@sha256:abc123...
 Development build version is computed by a local script. Its hash includes `go.mod`, `go.sum`, and production Go files under `cmd/` and `internal/`. Release candidates instead use their intended Semantic Version.
 
 Tests do not contribute to the build version and are excluded from the Docker build context. Test-only changes still run checks but do not rebuild the runtime binary layer. Production Go source or module changes produce a new version and invalidate layers that depend on the binary.
+
+### Why image tags carry a `v` prefix
+
+An image tag is just its Git tag with the `runtime/` prefix stripped — `runtime/vX.Y.Z` becomes `vX.Y.Z`, 
+nothing else changes. The `v` isn't a stylistic default; it's kept because the container image is the runtime's 
+only distribution channel, so the Git tag and the published  artifact denote the same release. 
+
+Reformatting the version between them (`runtime/v1.2.3` in Git, `1.2.3` on the image) would imply they're 
+two different things translated into each other, when they're really one identity. Keeping the string 
+identical lets you match a tag to a running image by eye, with no stripping rule to remember.
 
 ## Triggering
 
