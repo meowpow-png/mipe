@@ -17,6 +17,9 @@ func Validate(cfg config.Config, logger *zap.Logger) error {
 	if err := validation.Config(cfg); err != nil {
 		return err
 	}
+	if err := validation.Skills(cfg); err != nil {
+		return err
+	}
 	if err := workspaceWritable(cfg); err != nil {
 		return err
 	}
