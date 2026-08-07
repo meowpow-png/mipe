@@ -1,12 +1,14 @@
 package phase
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strconv"
 
 	"github.com/meowpow-png/mipe/runtime/internal/bootstrap/files"
 	"github.com/meowpow-png/mipe/runtime/internal/config"
+	"github.com/meowpow-png/mipe/runtime/internal/skills"
 	"go.uber.org/zap"
 )
 
@@ -15,6 +17,10 @@ var (
 	copyContents     = files.CopyContents
 	ownershipMatches = files.OwnershipMatches
 	chownRecursive   = files.ChownRecursive
+	loadSkills       = skills.Load
+	newSkillsClient  = skills.NewClient
+	pullSkill        = skills.Pull
+	installSkill     = skills.Install
 )
 
 // Prepare prepares the runtime
@@ -45,6 +51,7 @@ func Prepare(cfg config.Config, logger *zap.Logger) error {
 			zap.String("source", source),
 			zap.String("destination", cfg.AgentHome),
 		)
+		installSkills(cfg, logger)
 	} else {
 		logger.Debug("agent home not configured; shared agent configuration skipped")
 	}
@@ -74,6 +81,46 @@ func Prepare(cfg config.Config, logger *zap.Logger) error {
 		)
 	}
 	return nil
+}
+
+// installSkills pulls and installs each declared skill package.
+// Per-package failures are logged as warnings and never fail Prepare.
+func installSkills(cfg config.Config, logger *zap.Logger) {
+	refs, err := loadSkills(cfg)
+	if err != nil {
+		logger.Warn("failed to load skills configuration; skipping skill package installation", zap.Error(err))
+		return
+	}
+	if len(refs) == 0 {
+		return
+	}
+	client, err := newSkillsClient()
+	if err != nil {
+		logger.Warn("failed to create skills client; skipping skill package installation", zap.Error(err))
+		return
+	}
+	ctx := context.Background()
+	agentSkillsDir := filepath.Join(cfg.AgentHome, "skills")
+	for _, ref := range refs {
+		logger.Debug("pulling skill package", zap.String("reference", ref))
+		dir, err := pullSkill(ctx, client, skills.CacheRoot, ref)
+		if err != nil {
+			logger.Warn("failed to pull skill package; skipping", zap.String("reference", ref), zap.Error(err))
+			continue
+		}
+		result, err := installSkill(dir, agentSkillsDir)
+		if err != nil {
+			logger.Warn("failed to install skill package; skipping", zap.String("reference", ref), zap.Error(err))
+			continue
+		}
+		for _, warning := range result.Warnings {
+			logger.Warn(warning, zap.String("reference", ref))
+		}
+		logger.Debug("installed skill package",
+			zap.String("reference", ref),
+			zap.Strings("skills", result.Installed),
+		)
+	}
 }
 
 func parseOwnership(cfg config.Config) (int, int, error) {

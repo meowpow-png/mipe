@@ -1,12 +1,14 @@
 package phase
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/meowpow-png/mipe/runtime/internal/config"
+	"github.com/meowpow-png/mipe/runtime/internal/skills"
 	"go.uber.org/zap"
 )
 
@@ -201,14 +203,135 @@ func replacePrepareSeams(t *testing.T) func() {
 	originalCopy := copyContents
 	originalOwnershipMatches := ownershipMatches
 	originalChown := chownRecursive
+	originalLoadSkills := loadSkills
+	originalNewSkillsClient := newSkillsClient
+	originalPullSkill := pullSkill
+	originalInstallSkill := installSkill
 	ownershipMatches = func(path string, uid int, gid int) (bool, error) {
 		return false, nil
 	}
+	loadSkills = func(config.Config) ([]string, error) { return nil, nil }
 
 	return func() {
 		createDirectory = originalCreate
 		copyContents = originalCopy
 		ownershipMatches = originalOwnershipMatches
 		chownRecursive = originalChown
+		loadSkills = originalLoadSkills
+		newSkillsClient = originalNewSkillsClient
+		pullSkill = originalPullSkill
+		installSkill = originalInstallSkill
+	}
+}
+
+func TestPrepare_InstallsDeclaredSkills(t *testing.T) {
+	restore := replacePrepareSeams(t)
+	defer restore()
+
+	createDirectory = func(string) error { return nil }
+	copyContents = func(string, string) error { return nil }
+	chownRecursive = func(string, int, int) error { return nil }
+
+	loadSkills = func(config.Config) ([]string, error) {
+		return []string{"ghcr.io/org/first:v1", "ghcr.io/org/second:v2"}, nil
+	}
+	newSkillsClient = func() (skills.Client, error) { return nil, nil }
+
+	var pulledRefs []string
+	pullSkill = func(_ context.Context, _ skills.Client, cacheRoot, ref string) (string, error) {
+		pulledRefs = append(pulledRefs, ref)
+		if cacheRoot != skills.CacheRoot {
+			t.Fatalf("cacheRoot = %q, want %q", cacheRoot, skills.CacheRoot)
+		}
+		return "/cache/" + ref, nil
+	}
+	var installedDirs []string
+	installSkill = func(cacheDir, agentSkillsDir string) (skills.InstallResult, error) {
+		installedDirs = append(installedDirs, cacheDir)
+		if agentSkillsDir != "/agent/home/skills" {
+			t.Fatalf("agentSkillsDir = %q, want /agent/home/skills", agentSkillsDir)
+		}
+		return skills.InstallResult{Installed: []string{"foo"}}, nil
+	}
+
+	if err := Prepare(testConfig(), zap.NewNop()); err != nil {
+		t.Fatalf("Prepare() error = %v", err)
+	}
+	wantRefs := []string{"ghcr.io/org/first:v1", "ghcr.io/org/second:v2"}
+	if !reflect.DeepEqual(pulledRefs, wantRefs) {
+		t.Fatalf("pulledRefs = %#v, want %#v", pulledRefs, wantRefs)
+	}
+	wantDirs := []string{"/cache/ghcr.io/org/first:v1", "/cache/ghcr.io/org/second:v2"}
+	if !reflect.DeepEqual(installedDirs, wantDirs) {
+		t.Fatalf("installedDirs = %#v, want %#v", installedDirs, wantDirs)
+	}
+}
+
+func TestPrepare_ContinuesAfterPerPackageSkillFailure(t *testing.T) {
+	restore := replacePrepareSeams(t)
+	defer restore()
+
+	createDirectory = func(string) error { return nil }
+	copyContents = func(string, string) error { return nil }
+	chownRecursive = func(string, int, int) error { return nil }
+
+	loadSkills = func(config.Config) ([]string, error) {
+		return []string{"ghcr.io/org/broken:v1", "ghcr.io/org/good:v1"}, nil
+	}
+	newSkillsClient = func() (skills.Client, error) { return nil, nil }
+
+	pullSkill = func(_ context.Context, _ skills.Client, _ string, ref string) (string, error) {
+		if ref == "ghcr.io/org/broken:v1" {
+			return "", errors.New("pull failed")
+		}
+		return "/cache/good", nil
+	}
+	var installedDirs []string
+	installSkill = func(cacheDir, agentSkillsDir string) (skills.InstallResult, error) {
+		installedDirs = append(installedDirs, cacheDir)
+		return skills.InstallResult{Installed: []string{"foo"}}, nil
+	}
+	if err := Prepare(testConfig(), zap.NewNop()); err != nil {
+		t.Fatalf("Prepare() error = %v, want nil (per-package failures are non-fatal)", err)
+	}
+	if !reflect.DeepEqual(installedDirs, []string{"/cache/good"}) {
+		t.Fatalf("installedDirs = %#v, want only the successful package", installedDirs)
+	}
+}
+
+func TestPrepare_SkipsSkillClientCreationWhenNoSkillsDeclared(t *testing.T) {
+	restore := replacePrepareSeams(t)
+	defer restore()
+
+	createDirectory = func(string) error { return nil }
+	copyContents = func(string, string) error { return nil }
+	chownRecursive = func(string, int, int) error { return nil }
+
+	loadSkills = func(config.Config) ([]string, error) { return nil, nil }
+	newSkillsClient = func() (skills.Client, error) {
+		t.Fatal("newSkillsClient was called with no declared skills")
+		return nil, nil
+	}
+	if err := Prepare(testConfig(), zap.NewNop()); err != nil {
+		t.Fatalf("Prepare() error = %v", err)
+	}
+}
+
+func TestPrepare_SkipsSkillInstallationWhenClientCreationFails(t *testing.T) {
+	restore := replacePrepareSeams(t)
+	defer restore()
+
+	createDirectory = func(string) error { return nil }
+	copyContents = func(string, string) error { return nil }
+	chownRecursive = func(string, int, int) error { return nil }
+
+	loadSkills = func(config.Config) ([]string, error) { return []string{"ghcr.io/org/pkg:v1"}, nil }
+	newSkillsClient = func() (skills.Client, error) { return nil, errors.New("auth config unreadable") }
+	pullSkill = func(context.Context, skills.Client, string, string) (string, error) {
+		t.Fatal("pullSkill was called after client creation failed")
+		return "", nil
+	}
+	if err := Prepare(testConfig(), zap.NewNop()); err != nil {
+		t.Fatalf("Prepare() error = %v, want nil", err)
 	}
 }
