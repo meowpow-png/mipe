@@ -97,7 +97,7 @@ func startSkillsRegistry(t *testing.T, network string, certPEM, keyPEM []byte) s
 	name := "mipe-skills-registry-" + pid + "-" + tag
 
 	args := []string{
-		"create", "--pull=never", "--name", name,
+		"create", "--name", name,
 		"--network", network, "--network-alias", "registry",
 		"-p", "127.0.0.1::5000",
 		"-e", "REGISTRY_HTTP_TLS_CERTIFICATE=/registry.crt",
