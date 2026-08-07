@@ -261,7 +261,7 @@ func TestPrepare_InstallsDeclaredSkills(t *testing.T) {
 	if !reflect.DeepEqual(pulledRefs, wantRefs) {
 		t.Fatalf("pulledRefs = %#v, want %#v", pulledRefs, wantRefs)
 	}
-	wantDirs := []string{"/cache/ghcr.io/org/first:v1", "/cache/ghcr.io/org/second:v2"}
+	wantDirs := []string{"/cache/ghcr.io/org/first:v1", "/cache/ghcr.io/org/second:v2", "/workspace/.mipe"}
 	if !reflect.DeepEqual(installedDirs, wantDirs) {
 		t.Fatalf("installedDirs = %#v, want %#v", installedDirs, wantDirs)
 	}
@@ -294,8 +294,8 @@ func TestPrepare_ContinuesAfterPerPackageSkillFailure(t *testing.T) {
 	if err := Prepare(testConfig(), zap.NewNop()); err != nil {
 		t.Fatalf("Prepare() error = %v, want nil (per-package failures are non-fatal)", err)
 	}
-	if !reflect.DeepEqual(installedDirs, []string{"/cache/good"}) {
-		t.Fatalf("installedDirs = %#v, want only the successful package", installedDirs)
+	if !reflect.DeepEqual(installedDirs, []string{"/cache/good", "/workspace/.mipe"}) {
+		t.Fatalf("installedDirs = %#v, want the successful package plus local skills", installedDirs)
 	}
 }
 
@@ -333,5 +333,94 @@ func TestPrepare_SkipsSkillInstallationWhenClientCreationFails(t *testing.T) {
 	}
 	if err := Prepare(testConfig(), zap.NewNop()); err != nil {
 		t.Fatalf("Prepare() error = %v, want nil", err)
+	}
+}
+
+func TestPrepare_InstallsLocalSkillsAfterPackagedSkills(t *testing.T) {
+	restore := replacePrepareSeams(t)
+	defer restore()
+
+	createDirectory = func(string) error { return nil }
+	copyContents = func(string, string) error { return nil }
+	chownRecursive = func(string, int, int) error { return nil }
+
+	loadSkills = func(config.Config) ([]string, error) { return []string{"ghcr.io/org/pkg:v1"}, nil }
+	newSkillsClient = func() (skills.Client, error) { return nil, nil }
+	pullSkill = func(context.Context, skills.Client, string, string) (string, error) {
+		return "/cache/pkg", nil
+	}
+	var installedDirs []string
+	installSkill = func(cacheDir, agentSkillsDir string) (skills.InstallResult, error) {
+		installedDirs = append(installedDirs, cacheDir)
+		if agentSkillsDir != "/agent/home/skills" {
+			t.Fatalf("agentSkillsDir = %q, want /agent/home/skills", agentSkillsDir)
+		}
+		return skills.InstallResult{Installed: []string{"foo"}}, nil
+	}
+	if err := Prepare(testConfig(), zap.NewNop()); err != nil {
+		t.Fatalf("Prepare() error = %v", err)
+	}
+	want := []string{"/cache/pkg", "/workspace/.mipe"}
+	if !reflect.DeepEqual(installedDirs, want) {
+		t.Fatalf("installedDirs = %#v, want %#v (local skills installed last so they win on collision)", installedDirs, want)
+	}
+}
+
+func TestPrepare_SkipsLocalSkillsWhenWorkspaceUnset(t *testing.T) {
+	restore := replacePrepareSeams(t)
+	defer restore()
+
+	createDirectory = func(string) error { return nil }
+	copyContents = func(string, string) error { return nil }
+	chownRecursive = func(string, int, int) error { return nil }
+
+	cfg := testConfig()
+	cfg.Workspace = ""
+
+	installSkill = func(cacheDir, agentSkillsDir string) (skills.InstallResult, error) {
+		t.Fatalf("installSkill was called with cacheDir %q, want no call for local skills", cacheDir)
+		return skills.InstallResult{}, nil
+	}
+	if err := Prepare(cfg, zap.NewNop()); err != nil {
+		t.Fatalf("Prepare() error = %v", err)
+	}
+}
+
+func TestPrepare_ContinuesAfterLocalSkillInstallFailure(t *testing.T) {
+	restore := replacePrepareSeams(t)
+	defer restore()
+
+	createDirectory = func(string) error { return nil }
+	copyContents = func(string, string) error { return nil }
+	chownRecursive = func(string, int, int) error { return nil }
+
+	installSkill = func(cacheDir, agentSkillsDir string) (skills.InstallResult, error) {
+		return skills.InstallResult{}, errors.New("permission denied")
+	}
+	if err := Prepare(testConfig(), zap.NewNop()); err != nil {
+		t.Fatalf("Prepare() error = %v, want nil (local skill failures are non-fatal)", err)
+	}
+}
+
+func TestPrepare_LocalSkillsInstalledEvenWithNoPackagedSkills(t *testing.T) {
+	restore := replacePrepareSeams(t)
+	defer restore()
+
+	createDirectory = func(string) error { return nil }
+	copyContents = func(string, string) error { return nil }
+	chownRecursive = func(string, int, int) error { return nil }
+
+	loadSkills = func(config.Config) ([]string, error) { return nil, nil }
+
+	var installedDirs []string
+	installSkill = func(cacheDir, agentSkillsDir string) (skills.InstallResult, error) {
+		installedDirs = append(installedDirs, cacheDir)
+		return skills.InstallResult{}, nil
+	}
+	if err := Prepare(testConfig(), zap.NewNop()); err != nil {
+		t.Fatalf("Prepare() error = %v", err)
+	}
+	if !reflect.DeepEqual(installedDirs, []string{"/workspace/.mipe"}) {
+		t.Fatalf("installedDirs = %#v, want local skills installed despite no packaged skills", installedDirs)
 	}
 }

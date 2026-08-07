@@ -83,9 +83,18 @@ func Prepare(cfg config.Config, logger *zap.Logger) error {
 	return nil
 }
 
-// installSkills pulls and installs each declared skill package.
-// Per-package failures are logged as warnings and never fail Prepare.
+// installSkills installs skill packages declared in
+// mipe.yml, then skills authored locally, so local skills
+// take precedence over packaged skills with the same name.
 func installSkills(cfg config.Config, logger *zap.Logger) {
+	agentSkillsDir := filepath.Join(cfg.AgentHome, "skills")
+	installPackagedSkills(cfg, logger, agentSkillsDir)
+	installLocalSkills(cfg, logger, agentSkillsDir)
+}
+
+// installPackagedSkills pulls and installs each declared skill package.
+// Per-package failures are logged as warnings and never fail Prepare.
+func installPackagedSkills(cfg config.Config, logger *zap.Logger, agentSkillsDir string) {
 	refs, err := loadSkills(cfg)
 	if err != nil {
 		logger.Warn("failed to load skills configuration; skipping skill package installation", zap.Error(err))
@@ -100,7 +109,6 @@ func installSkills(cfg config.Config, logger *zap.Logger) {
 		return
 	}
 	ctx := context.Background()
-	agentSkillsDir := filepath.Join(cfg.AgentHome, "skills")
 	for _, ref := range refs {
 		logger.Debug("pulling skill package", zap.String("reference", ref))
 		dir, err := pullSkill(ctx, client, skills.CacheRoot, ref)
@@ -120,6 +128,26 @@ func installSkills(cfg config.Config, logger *zap.Logger) {
 			zap.String("reference", ref),
 			zap.Strings("skills", result.Installed),
 		)
+	}
+}
+
+// installLocalSkills installs skills locally authored skills.
+// Failures are logged as warnings and never fail Prepare.
+func installLocalSkills(cfg config.Config, logger *zap.Logger, agentSkillsDir string) {
+	if cfg.Workspace == "" {
+		return
+	}
+	localDir := filepath.Join(cfg.Workspace, ".mipe")
+	result, err := installSkill(localDir, agentSkillsDir)
+	if err != nil {
+		logger.Warn("failed to install local skills; skipping", zap.Error(err))
+		return
+	}
+	for _, warning := range result.Warnings {
+		logger.Warn(warning, zap.String("source", "local"))
+	}
+	if len(result.Installed) > 0 {
+		logger.Debug("installed local skills", zap.Strings("skills", result.Installed))
 	}
 }
 
