@@ -5,6 +5,19 @@ All notable changes to Mipe will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/2.0.0/),
 and Mipe adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Skill package declaration via `mipe.yml`, referencing OCI artifacts
+- Ability to pull, verify, and cache skill packages by tag or immutable digest
+- Registry authentication with Docker-format credential file at `/mipe/config.json`
+
+### Changed
+
+- Changed runtime examples to demonstrate variants and skill package wiring
+- Bumped Chromium to `151.0.7922.71-1~deb12u1`
+
 ## [runtime-0.1.0] - 2026-07-21
 
 ### Added
