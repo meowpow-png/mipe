@@ -12,11 +12,11 @@ group "default" {
 }
 
 variable "CODEX_VERSION" {
-  default = "0.144.6"
+  default = "0.147.0"
 }
 
 variable "CLAUDE_VERSION" {
-  default = "2.1.216"
+  default = "2.1.224"
 }
 
 variable "NODE_VERSION" {
