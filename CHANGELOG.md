@@ -12,7 +12,7 @@ and Mipe adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Skill package declaration via `mipe.yml`, referencing OCI artifacts
 - Ability to pull, verify, and cache skill packages by tag or immutable digest
 - Registry authentication with Docker-format credential file at `/mipe/config.json`
-- Local skill loading from `<workspace>/.mipe/skills`, copied into agent skills directory
+- Support for local authored skill loading from `<workspace>/.mipe/skills`
 
 ### Changed
 
