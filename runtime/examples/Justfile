@@ -1,11 +1,17 @@
 set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 
-mod alchemy "alchemy/Justfile"
-
 # List available recipes
 default:
     @just --list
 
-# Talk with Claude the wise wizard
-alchemy-claude:
-    @docker compose run --rm alchemy-claude
+# Run Claude in Docker container
+claude:
+    @docker compose run --rm claude
+
+# Run Claude with Java toolchain in Docker container
+claude-java:
+    @docker compose run --rm claude-java
+
+# Run Claude with web toolchain in Docker container
+claude-web:
+    @docker compose run --rm claude-web

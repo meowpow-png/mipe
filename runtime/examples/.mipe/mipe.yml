@@ -1,0 +1,3 @@
+# skill packages declared here are pulled and exposed to the agent
+skills:
+  - ghcr.io/meowpow-png/mipe-skills/core:v0.1.0

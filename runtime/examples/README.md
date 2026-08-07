@@ -1,5 +1,17 @@
-# Examples
+# Example
 
-This directory contains complete example projects demonstrating different runtime configurations and development workflows.
+A minimal Mipe workspace demonstrating runtime and skill package wiring.
+There is no application code here, just configuration.
 
-Each example is self-contained and can be used as a starting point for new projects or as a reference when integrating the runtime into an existing codebase.
+## Usage
+
+From this directory:
+
+```bash
+just claude      # base + Node.js toolchain
+just claude-java # + Java toolchain
+just claude-web  # + browser automation toolchain
+```
+
+Each variant mounts this directory as `/workspace` and 
+pulls the same declared skill packages during mipe preparation.
