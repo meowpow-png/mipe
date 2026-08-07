@@ -24,7 +24,28 @@ Establish Mipe as a reusable runtime for AI-assisted development.
 
 ---
 
-## M2 — Discovery
+## M2 — Skills
+
+**Goal**
+
+Enable projects to declare and consume reusable skill packages.
+
+**Focus**
+
+- OCI artifact distribution
+- Skill package declaration
+- Artifact caching and extraction
+
+**Success Criteria**
+
+- Projects can declare skill packages in Mipe configuration
+- Mipe pulls and caches declared OCI skill artifacts
+- Declared skills are exposed to supported agents
+- Both tags and immutable digests are supported
+
+---
+
+## M3 — Discovery
 
 **Goal**
 
@@ -44,7 +65,7 @@ Enable Mipe to discover development sessions.
 
 ---
 
-## M3 — Observation
+## M4 — Observation
 
 **Goal**
 
@@ -62,7 +83,7 @@ Enable developers to observe the current development session in real time.
 - Session status and usage metrics are updated while the session is running
 - The transcript is updated in real time
 
-## M4 — Persistence
+## M5 — Persistence
 
 **Goal**
 
@@ -80,7 +101,7 @@ Enable developers to revisit completed development sessions.
 - Previous sessions are listed in the web application
 - Session details, including transcript and usage metrics, are available
 
-## M5 — Automation
+## M6 — Automation
 
 **Goal**
 
@@ -98,7 +119,7 @@ Enable automated post-session processing through built-in skills.
 - Generated artifacts are persisted with the session
 - Session summaries are available in the web application
 
-## M6 — Release
+## M7 — Release
 
 **Goal**
 
