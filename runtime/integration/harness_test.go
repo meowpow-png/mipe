@@ -45,6 +45,7 @@ type containerSpec struct {
 	replaceEnvironment bool
 	files              map[string]string
 	command            []string
+	network            string
 }
 
 type containerResult struct {
@@ -124,6 +125,9 @@ func createContainer(t *testing.T, spec containerSpec) string {
 		install -m 0644 /tmp/setup.sh /workspace/.mipe/init/setup.sh
 	`, spec.command)
 	args := []string{"create", "--pull=never", "--name", name}
+	if spec.network != "" {
+		args = append(args, "--network", spec.network)
+	}
 	environment := spec.environment
 	if !spec.replaceEnvironment {
 		environment = mergeValues(defaultEnvironment(), environment)

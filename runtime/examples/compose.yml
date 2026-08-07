@@ -1,14 +1,35 @@
 name: mipe-examples
 
+x-runtime: &runtime
+  working_dir: /workspace
+  volumes:
+    - .:/workspace:Z
+  stdin_open: true
+  tty: true
+
 services:
-  alchemy-claude:
+  claude:
+    <<: *runtime
     image: ghcr.io/meowpow-png/mipe-runtime-claude:dev-latest
     volumes:
       - claude-home:/home/dev
-      - ./alchemy:/workspace:Z
-    working_dir: /workspace
-    stdin_open: true
-    tty: true
+      - .:/workspace:Z
+
+  claude-java:
+    <<: *runtime
+    image: ghcr.io/meowpow-png/mipe-runtime-claude-java:dev-latest
+    volumes:
+      - claude-java-home:/home/dev
+      - .:/workspace:Z
+
+  claude-web:
+    <<: *runtime
+    image: ghcr.io/meowpow-png/mipe-runtime-claude-web:dev-latest
+    volumes:
+      - claude-web-home:/home/dev/web
+      - .:/workspace:Z
 
 volumes:
   claude-home:
+  claude-java-home:
+  claude-web-home:

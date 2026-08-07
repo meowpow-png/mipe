@@ -3,6 +3,8 @@ package phase
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -47,6 +49,33 @@ func TestValidate_ReturnsConfigurationValidationError(t *testing.T) {
 	}
 	if missing.Field != "workspace" {
 		t.Fatalf("Field = %q, want workspace", missing.Field)
+	}
+}
+
+func TestValidate_ReturnsSkillsValidationError(t *testing.T) {
+	restore := replaceValidateSeams(t)
+	defer restore()
+
+	workspace := t.TempDir()
+	dir := filepath.Join(workspace, ".mipe")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("MkdirAll() error = %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "mipe.yml"), []byte("skills:\n  - not a reference\n"), 0o644); err != nil {
+		t.Fatalf("WriteFile() error = %v", err)
+	}
+
+	cfg := testConfig()
+	cfg.Workspace = workspace
+	workspaceWritable = func(config.Config) error { return nil }
+
+	err := Validate(cfg, zap.NewNop())
+	var invalid *config.InvalidValueError
+	if !errors.As(err, &invalid) {
+		t.Fatalf("Validate() error = %T, want *InvalidValueError", err)
+	}
+	if invalid.Field != "skills[0]" {
+		t.Fatalf("Field = %q, want skills[0]", invalid.Field)
 	}
 }
 
@@ -102,7 +131,8 @@ func TestCheckWorkspaceWritable_ReturnsClearError(t *testing.T) {
 	if !errors.Is(err, sentinel) {
 		t.Fatalf("checkWorkspaceWritable() error = %v, want sentinel", err)
 	}
-	if !strings.Contains(err.Error(), `workspace "/workspace" is not a writable directory for 1000:1001`) {
+	if //goland:noinspection GoMaybeNil
+	!strings.Contains(err.Error(), `workspace "/workspace" is not a writable directory for 1000:1001`) {
 		t.Fatalf("error = %q, want writable workspace message", err)
 	}
 }

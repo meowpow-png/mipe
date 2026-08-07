@@ -8,4 +8,5 @@
 # Workspace
 **/.codex/
 **/.claude/
-**/.mipe/
+**/.mipe/local-home/
+**/.mipe/agent-home/
