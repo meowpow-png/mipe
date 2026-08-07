@@ -32,7 +32,7 @@ variable "TEMURIN_21_JDK_VERSION" {
 }
 
 variable "CHROMIUM_VERSION" {
-  default = "150.0.7871.124-1~deb12u1"
+  default = "151.0.7922.71-1~deb12u1"
 }
 
 variable "PLAYWRIGHT_MCP_VERSION" {
