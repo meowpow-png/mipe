@@ -36,7 +36,7 @@ variable "CHROMIUM_VERSION" {
 }
 
 variable "PLAYWRIGHT_MCP_VERSION" {
-  default = "0.0.78"
+  default = "0.0.79"
 }
 
 variable "VERSION" {
