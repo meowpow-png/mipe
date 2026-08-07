@@ -16,7 +16,10 @@ and Mipe adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - Changed runtime examples to demonstrate variants and skill package wiring
-- Bumped Chromium to `151.0.7922.71-1~deb12u1`
+- Bumped Chromium version to `151.0.7922.71-1~deb12u1`
+- Bumped Codex version to `0.147.0`
+- Bumped Claude Code version to `2.1.224`
+- Bumped Playwright MCP version to `0.0.79`
 
 ## [runtime-0.1.0] - 2026-07-21
 
