@@ -32,3 +32,6 @@ and Mipe adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - Claude Java — Claude Code 2.1.216 and Temurin 21
   - Codex Web — Codex 0.144.6, Chromium, and Playwright MCP
   - Claude Web — Claude Code 2.1.216, Chromium, and Playwright MCP
+
+[Unreleased]: https://github.com/meowpow-png/mipe/compare/runtime/v0.1.0...HEAD
+[runtime-0.1.0]: https://github.com/meowpow-png/mipe/releases/tag/runtime/v0.1.0
