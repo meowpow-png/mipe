@@ -129,17 +129,22 @@ FROM node-base AS web-base
 
 ARG PLAYWRIGHT_MCP_VERSION
 ARG CHROMIUM_VERSION
+ARG CHROMIUM_SNAPSHOT
 
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 ENV CHROME_BIN=/usr/bin/chromium
 
-RUN apt-get update && \
+RUN echo "deb [check-valid-until=no] https://snapshot.debian.org/archive/debian-security/${CHROMIUM_SNAPSHOT} bookworm-security main" \
+        > /etc/apt/sources.list.d/chromium-snapshot.list && \
+    apt-get update && \
     apt-get install -y --no-install-recommends \
         chromium="${CHROMIUM_VERSION}" \
+        chromium-common="${CHROMIUM_VERSION}" \
         fonts-liberation && \
     npm install --global \
         @playwright/mcp@${PLAYWRIGHT_MCP_VERSION} && \
-    rm -rf /var/lib/apt/lists/* \
+    rm -rf /etc/apt/sources.list.d/chromium-snapshot.list \
+           /var/lib/apt/lists/* \
            /var/log/apt/history.log \
            /var/log/apt/term.log \
            /var/log/dpkg.log \
