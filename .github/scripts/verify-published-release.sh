@@ -32,5 +32,3 @@ for target in "${targets[@]}"; do
     fi
   done
 done
-
-gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
